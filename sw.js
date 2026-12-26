@@ -1,10 +1,9 @@
-const CACHE_NAME = 'khair-distributions-v6';
+const CACHE_NAME = 'khair-distributions-v7';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
-  './manifest.json',
   './icons/logo-header.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
