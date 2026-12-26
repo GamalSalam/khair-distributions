@@ -1,7 +1,7 @@
 // رابط نشر Google Apps Script المثبت
 const API_URL = 'https://script.google.com/macros/s/AKfycbyKonmhBfaqyvKopH1834veOA-A1KMbi79VoqTaen5k4-ipMAf0JrrGu1tdK2sYdC9ERA/exec';
-// اتركه فارغاً '' إذا لم تفعّل رمز الوصول في WebApp.gs
-const API_TOKEN = '';
+// يجب أن يطابق API_TOKEN في WebApp.gs
+const API_TOKEN = '12345';
 
 let appData = null;
 let currentMode = 'cases';
