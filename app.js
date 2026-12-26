@@ -66,6 +66,19 @@ function loadData() {
   summaryBar.innerText = 'جاري تحميل البيانات من الشيت...';
 
   const cbName = 'khairJsonpCb_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+
+  // رابط للتجربة اليدوية في المتصفح (callback ثابت قابل للنسخ)
+  const debugUrl = new URL(API_URL);
+  debugUrl.searchParams.set('format', 'json');
+  debugUrl.searchParams.set('callback', 'testCb');
+  if (API_TOKEN) debugUrl.searchParams.set('token', API_TOKEN);
+
+  const reqUrl = new URL(API_URL);
+  reqUrl.searchParams.set('format', 'json');
+  reqUrl.searchParams.set('callback', cbName);
+  reqUrl.searchParams.set('_ts', Date.now());
+  if (API_TOKEN) reqUrl.searchParams.set('token', API_TOKEN);
+
   const script = document.createElement('script');
   let finished = false;
 
@@ -78,7 +91,9 @@ function loadData() {
   const timer = setTimeout(() => {
     if (finished) return;
     cleanup();
-    summaryBar.innerText = 'انتهت مهلة الاتصال بـ Apps Script. تأكد من نشر نسخة جديدة بصلاحية Anyone.';
+    summaryBar.innerHTML =
+      'انتهت مهلة الاتصال بـ Apps Script (أكثر من 25 ثانية).<br>' +
+      'تأكد من نشر نسخة جديدة وبصلاحية <b>Anyone</b>، وأن الجدول ليس ثقيلاً جداً.';
   }, 25000);
 
   window[cbName] = (data) => {
@@ -87,19 +102,21 @@ function loadData() {
     handleLoadedData(data);
   };
 
-script.onerror = () => {
-  clearTimeout(timer);
-  cleanup();
-  console.error('JSONP failed for:', reqUrl.toString());
-  summaryBar.innerText =
-    'تعذر تحميل JSONP. افتح الرابط بـ ?format=json&token=12345&callback=testCb في المتصفح للتحقق من الاستجابة.';
-};
-
-  const reqUrl = new URL(API_URL);
-  reqUrl.searchParams.set('format', 'json');
-  reqUrl.searchParams.set('callback', cbName);
-  reqUrl.searchParams.set('_ts', Date.now());
-  if (API_TOKEN) reqUrl.searchParams.set('token', API_TOKEN);
+  script.onerror = () => {
+    clearTimeout(timer);
+    cleanup();
+    console.error('JSONP failed for:', reqUrl.toString());
+    summaryBar.innerHTML =
+      'تعذر تحميل البيانات من Apps Script.<br>' +
+      'افتح الرابط التالي في المتصفح للتحقق من الاستجابة:<br>' +
+      '<span dir="ltr" style="display:inline-block;max-width:100%;word-break:break-all;margin:6px 0;color:#0f766e;font-size:13px;">' +
+      escapeHtml(debugUrl.toString()) + '</span><br>' +
+      'الأسباب الشائعة:<br>' +
+      '• لم يتم نشر النسخة بصلاحية <b>Anyone</b> (في منصة Apps Script: Who has access = Anyone).<br>' +
+      '• الرابط يتطلب تسجيل الدخول، أو أنت فتحت نسخة قديمة من النشر.<br>' +
+      '• السكربت غير مرتبط بالجدول الصحيح أو اسم الورقة "البيانات" غير مطابق.<br>' +
+      'ملاحظة: بعد تعديل WebApp.gs يجب إنشاء <b>نشر جديد</b> (New deployment) واستخدام رابطه.';
+  };
 
   script.src = reqUrl.toString();
   document.body.appendChild(script);
