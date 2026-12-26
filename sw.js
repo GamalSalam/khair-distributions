@@ -1,4 +1,4 @@
-const CACHE_NAME = 'khair-distributions-v1';
+const CACHE_NAME = 'khair-distributions-v2';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -30,13 +30,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // عدم تخزين بيانات الحالات الحساسة من Google Apps Script في الكاش
   if (url.hostname.includes('script.google.com') || url.hostname.includes('script.googleusercontent.com')) {
     event.respondWith(fetch(event.request));
     return;
   }
 
-  // الملفات الثابتة فقط: Cache First ثم Network
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );

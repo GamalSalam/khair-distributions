@@ -1,5 +1,7 @@
-// يمكنك وضع رابط نشر Google Apps Script هنا بشكل ثابت أو إدخاله من الواجهة
-const DEFAULT_API_URL = '';
+// رابط نشر Google Apps Script المثبت
+const API_URL = 'https://script.google.com/macros/s/AKfycbyKonmhBfaqyvKopH1834veOA-A1KMbi79VoqTaen5k4-ipMAf0JrrGu1tdK2sYdC9ERA/exec';
+// اتركه فارغاً '' إذا لم تفعّل رمز الوصول في WebApp.gs
+const API_TOKEN = '';
 
 let appData = null;
 let currentMode = 'cases';
@@ -22,67 +24,83 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// تحميل الإعدادات المحفوظة وبدء جلب البيانات
 window.addEventListener('DOMContentLoaded', () => {
-  const savedUrl = localStorage.getItem('khair_api_url') || DEFAULT_API_URL;
-  const savedToken = localStorage.getItem('khair_api_token') || '';
+  document.getElementById('areaFilter').addEventListener('change', () => {
+    syncDependentDropdowns();
+    renderMode(currentMode);
+  });
+  document.getElementById('donorFilter').addEventListener('change', () => {
+    syncDependentDropdowns();
+    renderMode(currentMode);
+  });
+  document.getElementById('hideCompleted').addEventListener('change', () => {
+    syncDependentDropdowns();
+    renderMode(currentMode);
+  });
+  document.getElementById('showExtraCols').addEventListener('change', () => renderMode(currentMode));
+  document.getElementById('searchInput').addEventListener('input', () => renderMode(currentMode));
 
-  const urlInput = document.getElementById('apiUrlInput');
-  const tokenInput = document.getElementById('apiTokenInput');
-  if (urlInput) urlInput.value = savedUrl;
-  if (tokenInput) tokenInput.value = savedToken;
-
-  if (savedUrl) {
-    loadData();
-  } else {
-    document.getElementById('summaryBar').innerText = 'يرجى إدخال رابط Apps Script Web App بالأعلى ثم الضغط على "تحميل البيانات".';
-  }
+  loadData();
 });
 
-function saveAndLoad() {
-  const url = document.getElementById('apiUrlInput').value.trim();
-  const token = document.getElementById('apiTokenInput').value.trim();
-  if (!url) {
-    document.getElementById('summaryBar').innerText = 'يرجى إدخال رابط Apps Script أولاً.';
+function handleLoadedData(data) {
+  if (!data || data.error) {
+    document.getElementById('summaryBar').innerText =
+      'حدث خطأ أثناء التحميل: ' + ((data && data.error) || 'استجابة غير صالحة');
     return;
   }
-  localStorage.setItem('khair_api_url', url);
-  localStorage.setItem('khair_api_token', token);
-  loadData();
+
+  appData = data;
+  renderHelpCheckboxes(data.helpTypes || []);
+  syncDependentDropdowns();
+  applyPreset('sponsorship');
 }
 
-async function loadData() {
+function loadData() {
   const summaryBar = document.getElementById('summaryBar');
-  const baseUrl = (localStorage.getItem('khair_api_url') || DEFAULT_API_URL).trim();
-  const token = (localStorage.getItem('khair_api_token') || '').trim();
-
-  if (!baseUrl) {
+  if (!API_URL) {
     summaryBar.innerText = 'رابط الـ API غير محدد.';
     return;
   }
 
   summaryBar.innerText = 'جاري تحميل البيانات من الشيت...';
 
-  try {
-    const reqUrl = new URL(baseUrl);
-    reqUrl.searchParams.set('format', 'json');
-    if (token) reqUrl.searchParams.set('token', token);
+  const cbName = 'khairJsonpCb_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+  const script = document.createElement('script');
+  let finished = false;
 
-    const res = await fetch(reqUrl.toString(), { method: 'GET', cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+  const cleanup = () => {
+    finished = true;
+    delete window[cbName];
+    if (script.parentNode) script.parentNode.removeChild(script);
+  };
 
-    const data = await res.json();
-    if (data && data.error) {
-      throw new Error(data.error);
-    }
+  const timer = setTimeout(() => {
+    if (finished) return;
+    cleanup();
+    summaryBar.innerText = 'انتهت مهلة الاتصال بـ Apps Script. تأكد من نشر نسخة جديدة بصلاحية Anyone.';
+  }, 25000);
 
-    appData = data;
-    renderHelpCheckboxes(data.helpTypes || []);
-    syncDependentDropdowns();
-    applyPreset('sponsorship');
-  } catch (err) {
-    summaryBar.innerText = 'حدث خطأ أثناء التحميل: ' + err.message;
-  }
+  window[cbName] = (data) => {
+    clearTimeout(timer);
+    cleanup();
+    handleLoadedData(data);
+  };
+
+  script.onerror = () => {
+    clearTimeout(timer);
+    cleanup();
+    summaryBar.innerText = 'تعذر تحميل البيانات عبر JSONP. تأكد من تفعيل doGet(e) لدعم callback ونشر نسخة جديدة.';
+  };
+
+  const reqUrl = new URL(API_URL);
+  reqUrl.searchParams.set('format', 'json');
+  reqUrl.searchParams.set('callback', cbName);
+  reqUrl.searchParams.set('_ts', Date.now());
+  if (API_TOKEN) reqUrl.searchParams.set('token', API_TOKEN);
+
+  script.src = reqUrl.toString();
+  document.body.appendChild(script);
 }
 
 function getActiveRowsForDropdowns() {
@@ -195,23 +213,6 @@ function isCompletedRow(row) {
   const combined = help + ' ' + notes + ' ' + status;
   return COMPLETED_TOKENS.some(tok => combined.includes(tok.toLowerCase()));
 }
-
-document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('areaFilter').addEventListener('change', () => {
-    syncDependentDropdowns();
-    renderMode(currentMode);
-  });
-  document.getElementById('donorFilter').addEventListener('change', () => {
-    syncDependentDropdowns();
-    renderMode(currentMode);
-  });
-  document.getElementById('hideCompleted').addEventListener('change', () => {
-    syncDependentDropdowns();
-    renderMode(currentMode);
-  });
-  document.getElementById('showExtraCols').addEventListener('change', () => renderMode(currentMode));
-  document.getElementById('searchInput').addEventListener('input', () => renderMode(currentMode));
-});
 
 function getFilteredRows() {
   if (!appData) return [];

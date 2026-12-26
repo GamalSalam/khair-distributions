@@ -17,21 +17,6 @@
     <h1>توزيعات الخير — استخراج كشوف PDF والتوقيعات</h1>
     <div class="subtitle">اصنع خيرا &lt;&gt; تجد الخير أينما كان</div>
 
-    <!-- إعداد رابط API ورمز الوصول (يُحفظ محلياً في المتصفح فقط) -->
-    <div class="api-config">
-      <div>
-        <label for="apiUrlInput">رابط Apps Script Web App</label>
-        <input type="text" id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
-      </div>
-      <div>
-        <label for="apiTokenInput">رمز الوصول (اختياري)</label>
-        <input type="password" id="apiTokenInput" placeholder="أدخل الـ Token إن وُجد">
-      </div>
-      <div>
-        <button type="button" class="chip-btn primary" style="min-height:42px; padding:0 16px;" onclick="saveAndLoad()">تحميل البيانات</button>
-      </div>
-    </div>
-
     <div class="controls">
       <div>
         <label for="areaFilter">فلتر المنطقة</label>
@@ -45,8 +30,9 @@
         <label for="searchInput">بحث سريع</label>
         <input type="text" id="searchInput" placeholder="اسم / تليفون / بطاقة / ملاحظات...">
       </div>
-      <div style="display:flex; align-items:flex-end;">
-        <button type="button" class="chip-btn" style="width:100%; min-height:42px;" onclick="resetFilters()">إعادة ضبط الفلاتر</button>
+      <div style="display:flex; align-items:flex-end; gap:6px;">
+        <button type="button" class="chip-btn" style="flex:1; min-height:42px;" onclick="resetFilters()">إعادة ضبط الفلاتر</button>
+        <button type="button" class="chip-btn" style="min-height:42px;" onclick="loadData()" title="تحديث البيانات من الشيت">تحديث</button>
       </div>
     </div>
 
@@ -87,7 +73,7 @@
     <div id="printMeta" style="font-size:11px; margin-top:4px;"></div>
   </div>
 
-  <div class="summary" id="summaryBar">جاري التهيئة...</div>
+  <div class="summary" id="summaryBar">جاري تحميل البيانات من الشيت...</div>
   <div class="table-wrap" id="outputArea"></div>
 </div>
 
