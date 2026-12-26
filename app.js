@@ -6,6 +6,7 @@ const API_TOKEN = '';
 let appData = null;
 let currentMode = 'cases';
 let currentRenderedRows = [];
+let deferredInstallPrompt = null;
 
 // فهارس الأعمدة في ورقة "البيانات" (0-based)
 const COL_ADDRESS = 4;
@@ -24,7 +25,87 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// إعداد زر التثبيت (PWA Install Prompt)
+function isRunningStandalone() {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+}
+
+function isIOSDevice() {
+  return /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase());
+}
+
+function updateInstallButtonVisibility() {
+  const btn = document.getElementById('installBtn');
+  if (!btn) return;
+  if (isRunningStandalone()) {
+    btn.classList.add('hidden');
+    return;
+  }
+  if (deferredInstallPrompt || isIOSDevice()) {
+    btn.classList.remove('hidden');
+  } else {
+    btn.classList.add('hidden');
+  }
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  updateInstallButtonVisibility();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  updateInstallButtonVisibility();
+});
+
+async function triggerInstall() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    if (outcome === 'accepted') {
+      deferredInstallPrompt = null;
+      updateInstallButtonVisibility();
+    }
+    return;
+  }
+  if (isIOSDevice()) {
+    const modal = document.getElementById('iosInstallModal');
+    if (modal) modal.classList.add('open');
+  }
+}
+
+function closeIosModal() {
+  const modal = document.getElementById('iosInstallModal');
+  if (modal) modal.classList.remove('open');
+}
+
+function closeIosModalOnBackdrop(e) {
+  if (e.target.id === 'iosInstallModal') closeIosModal();
+}
+
+// متابعة حالة الاتصال بالإنترنت
+function updateOnlineBanner() {
+  const banner = document.getElementById('offlineBanner');
+  if (!banner) return;
+  banner.classList.toggle('hidden', navigator.onLine);
+}
+
+window.addEventListener('online', updateOnlineBanner);
+window.addEventListener('offline', updateOnlineBanner);
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeModal();
+    closeIosModal();
+  }
+});
+
 window.addEventListener('DOMContentLoaded', () => {
+  updateInstallButtonVisibility();
+  updateOnlineBanner();
+
   document.getElementById('areaFilter').addEventListener('change', () => {
     syncDependentDropdowns();
     renderMode(currentMode);
@@ -43,10 +124,32 @@ window.addEventListener('DOMContentLoaded', () => {
   loadData();
 });
 
+function renderLoadingSkeleton() {
+  const outputArea = document.getElementById('outputArea');
+  if (!outputArea) return;
+  let rowsHtml = '<div class="skeleton-wrap" aria-label="جاري التحميل">';
+  for (let i = 0; i < 6; i++) {
+    rowsHtml +=
+      '<div class="skeleton-row">' +
+        '<div class="skeleton-bar"></div>' +
+        '<div class="skeleton-bar"></div>' +
+        '<div class="skeleton-bar"></div>' +
+        '<div class="skeleton-bar"></div>' +
+        '<div class="skeleton-bar"></div>' +
+        '<div class="skeleton-bar"></div>' +
+      '</div>';
+  }
+  rowsHtml += '</div>';
+  outputArea.innerHTML = rowsHtml;
+}
+
 function handleLoadedData(data) {
   if (!data || data.error) {
-    document.getElementById('summaryBar').innerText =
-      'حدث خطأ أثناء التحميل: ' + ((data && data.error) || 'استجابة غير صالحة');
+    document.getElementById('summaryBar').innerHTML =
+      '<div class="summary-error">حدث خطأ أثناء التحميل: ' +
+      escapeHtml((data && data.error) || 'استجابة غير صالحة') +
+      '</div>';
+    document.getElementById('outputArea').innerHTML = '';
     return;
   }
 
@@ -59,11 +162,12 @@ function handleLoadedData(data) {
 function loadData() {
   const summaryBar = document.getElementById('summaryBar');
   if (!API_URL) {
-    summaryBar.innerText = 'رابط الـ API غير محدد.';
+    summaryBar.innerHTML = '<div class="summary-error">رابط الـ API غير محدد.</div>';
     return;
   }
 
-  summaryBar.innerText = 'جاري تحميل البيانات من الشيت...';
+  summaryBar.innerHTML = '<span class="summary-loading">جاري تحميل البيانات من الشيت...</span>';
+  renderLoadingSkeleton();
 
   const cbName = 'khairJsonpCb_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
 
@@ -92,8 +196,11 @@ function loadData() {
     if (finished) return;
     cleanup();
     summaryBar.innerHTML =
+      '<div class="summary-error">' +
       'انتهت مهلة الاتصال بـ Apps Script (أكثر من 25 ثانية).<br>' +
-      'تأكد من نشر نسخة جديدة وبصلاحية <b>Anyone</b>، وأن الجدول ليس ثقيلاً جداً.';
+      'تأكد من نشر نسخة جديدة وبصلاحية <b>Anyone</b>، وأن الجدول ليس ثقيلاً جداً.' +
+      '</div>';
+    document.getElementById('outputArea').innerHTML = '';
   }, 25000);
 
   window[cbName] = (data) => {
@@ -107,15 +214,18 @@ function loadData() {
     cleanup();
     console.error('JSONP failed for:', reqUrl.toString());
     summaryBar.innerHTML =
+      '<div class="summary-error">' +
       'تعذر تحميل البيانات من Apps Script.<br>' +
       'افتح الرابط التالي في المتصفح للتحقق من الاستجابة:<br>' +
-      '<span dir="ltr" style="display:inline-block;max-width:100%;word-break:break-all;margin:6px 0;color:#0f766e;font-size:13px;">' +
+      '<span dir="ltr" style="display:inline-block;max-width:100%;word-break:break-all;margin:6px 0;color:#123B96;font-size:12.5px;">' +
       escapeHtml(debugUrl.toString()) + '</span><br>' +
       'الأسباب الشائعة:<br>' +
       '• لم يتم نشر النسخة بصلاحية <b>Anyone</b> (في منصة Apps Script: Who has access = Anyone).<br>' +
       '• الرابط يتطلب تسجيل الدخول، أو أنت فتحت نسخة قديمة من النشر.<br>' +
       '• السكربت غير مرتبط بالجدول الصحيح أو اسم الورقة "البيانات" غير مطابق.<br>' +
-      'ملاحظة: بعد تعديل WebApp.gs يجب إنشاء <b>نشر جديد</b> (New deployment) واستخدام رابطه.';
+      'ملاحظة: بعد تعديل WebApp.gs يجب إنشاء <b>نشر جديد</b> (New deployment) واستخدام رابطه.' +
+      '</div>';
+    document.getElementById('outputArea').innerHTML = '';
   };
 
   script.src = reqUrl.toString();
@@ -276,8 +386,22 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function syncModeButtons(mode) {
+  const casesBtn = document.getElementById('btnModeCases');
+  const sigBtn = document.getElementById('btnModeSig');
+  if (casesBtn) {
+    casesBtn.classList.toggle('is-active', mode === 'cases');
+    casesBtn.setAttribute('aria-selected', mode === 'cases' ? 'true' : 'false');
+  }
+  if (sigBtn) {
+    sigBtn.classList.toggle('is-active', mode === 'signatures');
+    sigBtn.setAttribute('aria-selected', mode === 'signatures' ? 'true' : 'false');
+  }
+}
+
 function renderMode(mode) {
   currentMode = mode;
+  syncModeButtons(mode);
   if (!appData) return;
 
   const rows = getFilteredRows();
@@ -291,7 +415,7 @@ function renderMode(mode) {
   const helpSummary = selectedTypes.length ? selectedTypes.join(' ، ') : (mode === 'cases' ? 'الكل' : 'لا يوجد');
 
   const titleText = mode === 'cases' ? 'كشف بيانات الحالات' : 'كشف التوقيعات الشهري';
-  document.getElementById('printTitle').innerText = 'توزيعات الخير - ' + titleText;
+  document.getElementById('printTitle').innerText = 'توزيعات الخير — ' + titleText;
   document.getElementById('printMeta').innerText =
     'النوع: ' + helpSummary +
     ' | المنطقة: ' + (areaVal === 'ALL' ? 'الكل' : areaVal) +
@@ -300,10 +424,23 @@ function renderMode(mode) {
     ' | الإجمالي: ' + totalAmount.toLocaleString() + ' ج';
 
   document.getElementById('summaryBar').innerHTML =
-    '<span class="badge">' + titleText + '</span>' +
-    '<span class="badge">الأنواع المختارة: ' + (selectedTypes.length || 'الكل') + '</span>' +
-    '<span class="badge">عدد الحالات: ' + rows.length + '</span>' +
-    '<span class="badge">الإجمالي: ' + totalAmount.toLocaleString() + ' ج</span>';
+    '<div class="summary-item"><span class="summary-label">الكشف</span><span class="summary-val is-accent">' + titleText + '</span></div>' +
+    '<span class="summary-divider" aria-hidden="true"></span>' +
+    '<div class="summary-item"><span class="summary-label">الأنواع المختارة</span><span class="summary-val">' + (selectedTypes.length || 'الكل') + '</span></div>' +
+    '<span class="summary-divider" aria-hidden="true"></span>' +
+    '<div class="summary-item"><span class="summary-label">عدد الحالات</span><span class="summary-val">' + rows.length.toLocaleString() + '</span></div>' +
+    '<span class="summary-divider" aria-hidden="true"></span>' +
+    '<div class="summary-item"><span class="summary-label">الإجمالي</span><span class="summary-val is-accent">' + totalAmount.toLocaleString() + ' ج</span></div>';
+
+  if (rows.length === 0) {
+    document.getElementById('outputArea').innerHTML =
+      '<div class="empty-state">' +
+        '<h3>لا توجد حالات مطابقة للفلاتر الحالية</h3>' +
+        '<p>جرّب تعديل البحث أو اختيار أنواع مساعدة أخرى لعرض البيانات.</p>' +
+        '<button type="button" class="btn-subtle" onclick="resetFilters()">إعادة ضبط الفلاتر</button>' +
+      '</div>';
+    return;
+  }
 
   let html = '<table><thead><tr>';
 
@@ -336,8 +473,8 @@ function renderMode(mode) {
     html += '</tr></thead><tbody>';
     rows.forEach((r, idx) => {
       html += '<tr>';
-      html += '<td>' + (idx + 1) + '</td>';
-      html += '<td>' + (r.amount ? r.amount.toLocaleString() : '') + '</td>';
+      html += '<td class="num-cell">' + (idx + 1) + '</td>';
+      html += '<td class="num-cell">' + (r.amount ? r.amount.toLocaleString() : '') + '</td>';
       html += '<td style="white-space:nowrap;">' + escapeHtml(r.cells[2] || '') + '</td>';
       html += '<td>' + escapeHtml(r.area || '') + '</td>';
       appData.months.forEach(() => { html += '<td class="sig-cell"></td>'; });

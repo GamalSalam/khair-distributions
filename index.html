@@ -4,87 +4,205 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>توزيعات الخير - تقارير PDF</title>
-  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="تطبيق ويب لاستعراض وطباعة كشوف الحالات والتوقيعات الشهرية">
+  <meta property="og:title" content="توزيعات الخير - تقارير PDF">
+  <meta property="og:description" content="تطبيق ويب لاستعراض وطباعة كشوف الحالات والتوقيعات الشهرية">
+  <meta property="og:image" content="icons/icon-512.png">
+  <meta name="theme-color" content="#123B96">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="توزيعات الخير">
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/x-icon" href="icons/icon.ico">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-<div class="container">
-  <div class="no-print">
-    <h1>توزيعات الخير — استخراج كشوف PDF والتوقيعات</h1>
-    <div class="subtitle">اصنع خيرا &lt;&gt; تجد الخير أينما كان</div>
-
-    <div class="controls">
-      <div>
-        <label for="areaFilter">فلتر المنطقة</label>
-        <select id="areaFilter"><option value="ALL">الكل (جميع المناطق)</option></select>
+<div class="app-shell">
+  <!-- الشريط العلوي -->
+  <header class="brand-header no-print">
+    <div class="brand-identity">
+      <div class="brand-logo-wrap">
+        <img src="icons/logo-header.png" alt="شعار توزيعات الخير" class="brand-logo" width="48" height="48">
       </div>
-      <div>
-        <label for="donorFilter">فلتر المتبرع</label>
-        <select id="donorFilter"><option value="ALL">الكل (جميع المتبرعين)</option></select>
-      </div>
-      <div>
-        <label for="searchInput">بحث سريع</label>
-        <input type="text" id="searchInput" placeholder="اسم / تليفون / بطاقة / ملاحظات...">
-      </div>
-      <div style="display:flex; align-items:flex-end; gap:6px;">
-        <button type="button" class="chip-btn" style="flex:1; min-height:42px;" onclick="resetFilters()">إعادة ضبط الفلاتر</button>
-        <button type="button" class="chip-btn" style="min-height:42px;" onclick="loadData()" title="تحديث البيانات من الشيت">تحديث</button>
+      <div class="brand-copy">
+        <h1>توزيعات الخير</h1>
+        <p class="subtitle">استخراج كشوف الحالات والتوقيعات الشهرية <span class="sep" aria-hidden="true">·</span> اصنع خيرًا تجد الخير أينما كان</p>
       </div>
     </div>
 
-    <div class="help-box">
-      <div class="help-header">
-        <label style="margin:0;">نوع المساعدة (اختيار متعدد من الشيت)</label>
-        <div class="help-quick">
-          <button type="button" class="chip-btn" onclick="applyPreset('sponsorship')">كفالة شهرية + زواج</button>
-          <button type="button" class="chip-btn" onclick="applyPreset('marriage')">مساعدات الزواج</button>
-          <button type="button" class="chip-btn" onclick="applyPreset('all')">تحديد الكل</button>
-          <button type="button" class="chip-btn" onclick="applyPreset('none')">إلغاء التحديد</button>
+    <div class="header-actions">
+      <button type="button" id="installBtn" class="btn-outline btn-install hidden" onclick="triggerInstall()">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span>تثبيت التطبيق</span>
+      </button>
+      <button type="button" id="refreshBtn" class="btn-outline" onclick="loadData()" title="تحديث البيانات من الشيت">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="23 4 23 10 17 10"/>
+          <polyline points="1 20 1 14 7 14"/>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+        <span>تحديث البيانات</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="toolbar no-print" aria-label="أدوات البحث والفلترة">
+      <div class="controls">
+        <div class="field">
+          <label for="areaFilter">المنطقة</label>
+          <select id="areaFilter"><option value="ALL">الكل (جميع المناطق)</option></select>
+        </div>
+        <div class="field">
+          <label for="donorFilter">المتبرع</label>
+          <select id="donorFilter"><option value="ALL">الكل (جميع المتبرعين)</option></select>
+        </div>
+        <div class="field field-search">
+          <label for="searchInput">بحث سريع</label>
+          <div class="input-icon-wrap">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" id="searchInput" placeholder="الاسم، الهاتف، البطاقة، أو الملاحظات...">
+          </div>
+        </div>
+        <div class="field field-reset">
+          <button type="button" class="btn-subtle" onclick="resetFilters()">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+              <path d="M3 3v5h5"/>
+            </svg>
+            <span>إعادة ضبط</span>
+          </button>
         </div>
       </div>
 
-      <div class="checkbox-grid" id="helpCheckboxes"></div>
+      <div class="help-section">
+        <div class="help-header">
+          <span class="section-label">نوع المساعدة</span>
+          <div class="help-quick">
+            <button type="button" class="chip-btn" onclick="applyPreset('sponsorship')">كفالة شهرية + زواج</button>
+            <button type="button" class="chip-btn" onclick="applyPreset('marriage')">مساعدات الزواج</button>
+            <button type="button" class="chip-btn" onclick="applyPreset('all')">تحديد الكل</button>
+            <button type="button" class="chip-btn" onclick="applyPreset('none')">إلغاء التحديد</button>
+          </div>
+        </div>
 
-      <div class="extra-options">
-        <label style="display:flex; align-items:center; gap:6px; margin:0; font-weight:600; cursor:pointer;">
-          <input type="checkbox" id="hideCompleted" checked>
-          استبعاد الحالات المنتهية / التي تمت
-        </label>
-        <label style="display:flex; align-items:center; gap:6px; margin:0; font-weight:600; cursor:pointer;">
-          <input type="checkbox" id="showExtraCols">
-          إظهار الأعمدة الإضافية في الجدول (الدخل الشهري / جديدة-قديمة / عدد الأفراد)
-        </label>
+        <div class="checkbox-grid" id="helpCheckboxes"></div>
+
+        <div class="extra-options">
+          <label class="toggle-opt">
+            <input type="checkbox" id="hideCompleted" checked>
+            <span>استبعاد الحالات المنتهية أو التي تمت</span>
+          </label>
+          <label class="toggle-opt">
+            <input type="checkbox" id="showExtraCols">
+            <span>إظهار الأعمدة الإضافية (الدخل الشهري / جديدة-قديمة / عدد الأفراد)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="actions-bar">
+        <div class="mode-switch" role="tablist" aria-label="نوع الكشف">
+          <button type="button" id="btnModeCases" class="mode-btn is-active" onclick="renderMode('cases')" role="tab" aria-selected="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <line x1="3" y1="9" x2="21" y2="9"/>
+              <line x1="9" y1="21" x2="9" y2="9"/>
+            </svg>
+            <span>كشف الحالات (كل الأعمدة)</span>
+          </button>
+          <button type="button" id="btnModeSig" class="mode-btn" onclick="renderMode('signatures')" role="tab" aria-selected="false">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+            </svg>
+            <span>كشف التوقيعات (عدة شهور)</span>
+          </button>
+        </div>
+
+        <button type="button" class="btn-print" onclick="window.print()">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 6 2 18 2 18 9"/>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+            <rect x="6" y="14" width="12" height="8"/>
+          </svg>
+          <span>حفظ / طباعة PDF</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ترويسة الطباعة -->
+    <div class="print-header" id="printHeader">
+      <div class="print-brand">
+        <img src="icons/logo-header.png" alt="" class="print-logo" width="44" height="44">
+        <div>
+          <h2 id="printTitle">توزيعات الخير</h2>
+          <div id="printMeta" class="print-meta"></div>
+        </div>
       </div>
     </div>
 
-    <div class="actions">
-      <button class="action-btn btn-cases" onclick="renderMode('cases')">كشف الحالات (كل الأعمدة)</button>
-      <button class="action-btn btn-sig" onclick="renderMode('signatures')">كشف التوقيعات (عدة شهور)</button>
-      <button class="action-btn btn-print" onclick="window.print()">حفظ / طباعة PDF</button>
+    <!-- ملخص الأرقام -->
+    <div class="summary" id="summaryBar">
+      <span class="summary-loading">جاري تحميل البيانات من الشيت...</span>
     </div>
-  </div>
 
-  <div class="print-header" id="printHeader">
-    <h2 id="printTitle" style="margin:0; font-size:16px;">توزيعات الخير</h2>
-    <div id="printMeta" style="font-size:11px; margin-top:4px;"></div>
-  </div>
+    <!-- الجدول -->
+    <div class="table-wrap" id="outputArea"></div>
+  </main>
 
-  <div class="summary" id="summaryBar">جاري تحميل البيانات من الشيت...</div>
-  <div class="table-wrap" id="outputArea"></div>
+  <footer class="app-footer no-print">
+    <span>توزيعات الخير</span>
+    <span class="sep" aria-hidden="true">·</span>
+    <span>اصنع خيرًا تجد الخير أينما كان</span>
+  </footer>
+</div>
+
+<!-- شريط انقطاع الاتصال -->
+<div id="offlineBanner" class="offline-banner no-print hidden" role="status">
+  لا يوجد اتصال بالإنترنت — يتم عرض الملفات المحفوظة مؤقتًا.
 </div>
 
 <!-- نافذة تفاصيل الحالة الكاملة -->
-<div class="modal-backdrop" id="detailModal" onclick="closeModalOnBackdrop(event)">
+<div class="modal-backdrop" id="detailModal" onclick="closeModalOnBackdrop(event)" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="modal-card">
     <div class="modal-head">
       <h3 id="modalTitle">تفاصيل الحالة</h3>
       <button type="button" class="close-btn" onclick="closeModal()">إغلاق</button>
     </div>
     <div class="detail-grid" id="modalBody"></div>
+  </div>
+</div>
+
+<!-- نافذة إرشادات التثبيت على iPhone / iPad -->
+<div class="modal-backdrop" id="iosInstallModal" onclick="closeIosModalOnBackdrop(event)" role="dialog" aria-modal="true" aria-labelledby="iosModalTitle">
+  <div class="modal-card modal-narrow">
+    <div class="modal-head">
+      <h3 id="iosModalTitle">تثبيت التطبيق على iPhone / iPad</h3>
+      <button type="button" class="close-btn" onclick="closeIosModal()">إغلاق</button>
+    </div>
+    <div class="ios-guide">
+      <img src="icons/icon-192.png" alt="أيقونة تطبيق توزيعات الخير" width="68" height="68" class="ios-guide-icon">
+      <p>لإضافة التطبيق إلى الشاشة الرئيسية بنفس أيقونة الشعار:</p>
+      <ol>
+        <li>اضغط على زر <strong>المشاركة (Share)</strong> في شريط متصفح Safari.</li>
+        <li>مرّر لأسفل واختر <strong>إضافة إلى الشاشة الرئيسية (Add to Home Screen)</strong>.</li>
+        <li>اضغط <strong>إضافة (Add)</strong> وسيظهر التطبيق على شاشة جهازك.</li>
+      </ol>
+    </div>
   </div>
 </div>
 
