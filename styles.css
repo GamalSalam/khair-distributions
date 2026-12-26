@@ -325,6 +325,47 @@ input[type="text"]:focus {
   gap: 8px;
 }
 
+.rare-types-wrap {
+  margin-top: 10px;
+}
+
+.rare-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.rare-toggle-btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--brand-border);
+  color: var(--brand);
+}
+
+.rare-chevron {
+  transition: transform var(--transition);
+  flex-shrink: 0;
+}
+
+.rare-toggle-btn[aria-expanded="true"] .rare-chevron {
+  transform: rotate(180deg);
+}
+
+.rare-grid {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
 .check-item {
   display: flex;
   align-items: center;

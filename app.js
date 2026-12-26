@@ -15,6 +15,9 @@ const COL_NOTES   = 13;
 const COMPACT_HIDDEN_COLS = new Set([10, 11, 12]); // الدخل الشهرى، حالة جديدة\قديمة، عدد افراد الأسرة
 
 const COMPLETED_TOKENS = ['رحمها الله', 'رحمه الله', 'تم', 'تمت', 'منتهية', 'منتهي', 'ملغاة', 'ملغي'];
+const RARE_HELP_TYPE_TOKENS = ['اجهزه منزليه', 'رحمها الله', 'مساعده زواج تمت'];
+const DEFAULT_PAGE_TITLE = 'توزيعات الخير - تقارير PDF';
+let rareTypesExpanded = false;
 
 // تسجيل Service Worker
 if ('serviceWorker' in navigator) {
@@ -100,6 +103,14 @@ window.addEventListener('keydown', (e) => {
     closeModal();
     closeIosModal();
   }
+});
+
+window.addEventListener('beforeprint', () => {
+  document.title = buildExportFilename();
+});
+
+window.addEventListener('afterprint', () => {
+  document.title = DEFAULT_PAGE_TITLE;
 });
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -290,49 +301,156 @@ function resetFilters() {
   document.getElementById('donorFilter').value = 'ALL';
   document.getElementById('searchInput').value = '';
   document.getElementById('hideCompleted').checked = true;
+  rareTypesExpanded = false;
   syncDependentDropdowns();
   applyPreset('sponsorship');
 }
 
-function renderHelpCheckboxes(types) {
-  const box = document.getElementById('helpCheckboxes');
-  box.innerHTML = '';
-  types.forEach((t, idx) => {
-    const id = 'help_' + idx;
-    const lbl = document.createElement('label');
-    lbl.className = 'check-item';
-    lbl.htmlFor = id;
+function normalizeArabicText(str) {
+  return String(str || '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[\u064B-\u0652]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
 
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.id = id;
-    cb.value = t;
-    cb.addEventListener('change', () => renderMode(currentMode));
+function isRareHelpType(typeLabel) {
+  const norm = normalizeArabicText(typeLabel)
+    .replace(/[()[\]{}\-–—،,.:;]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return RARE_HELP_TYPE_TOKENS.some(tok => norm.includes(tok));
+}
 
-    const span = document.createElement('span');
-    span.textContent = t;
+function getAllHelpCheckboxes() {
+  return Array.from(document.querySelectorAll('#helpCheckboxes input[type="checkbox"], #secondaryHelpCheckboxes input[type="checkbox"]'));
+}
 
-    lbl.appendChild(cb);
-    lbl.appendChild(span);
-    box.appendChild(lbl);
+function updateRareToggleLabel() {
+  const btn = document.getElementById('rareToggleBtn');
+  const label = document.getElementById('rareToggleLabel');
+  const secBox = document.getElementById('secondaryHelpCheckboxes');
+  if (!btn || !label || !secBox) return;
+
+  const rareInputs = Array.from(secBox.querySelectorAll('input[type="checkbox"]'));
+  const checkedCount = rareInputs.filter(cb => cb.checked).length;
+  const baseText = rareTypesExpanded
+    ? 'إخفاء الأنواع الأقل استخداماً'
+    : 'عرض الأنواع الأقل استخداماً';
+
+  const meta = checkedCount > 0
+    ? ' (' + rareInputs.length + ' · محدد ' + checkedCount + ')'
+    : ' (' + rareInputs.length + ')';
+
+  label.textContent = baseText + meta;
+  btn.setAttribute('aria-expanded', rareTypesExpanded ? 'true' : 'false');
+  secBox.classList.toggle('hidden', !rareTypesExpanded);
+}
+
+function toggleRareHelpTypes() {
+  rareTypesExpanded = !rareTypesExpanded;
+  updateRareToggleLabel();
+}
+
+function createHelpCheckboxItem(t, id) {
+  const lbl = document.createElement('label');
+  lbl.className = 'check-item';
+  lbl.htmlFor = id;
+
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.id = id;
+  cb.value = t;
+  cb.addEventListener('change', () => {
+    updateRareToggleLabel();
+    renderMode(currentMode);
   });
+
+  const span = document.createElement('span');
+  span.textContent = t;
+
+  lbl.appendChild(cb);
+  lbl.appendChild(span);
+  return lbl;
+}
+
+function renderHelpCheckboxes(types) {
+  const primaryBox = document.getElementById('helpCheckboxes');
+  const secondaryBox = document.getElementById('secondaryHelpCheckboxes');
+  const rareWrap = document.getElementById('rareTypesWrap');
+  primaryBox.innerHTML = '';
+  secondaryBox.innerHTML = '';
+
+  let rareCount = 0;
+  types.forEach((t, idx) => {
+    const item = createHelpCheckboxItem(t, 'help_' + idx);
+    if (isRareHelpType(t)) {
+      secondaryBox.appendChild(item);
+      rareCount++;
+    } else {
+      primaryBox.appendChild(item);
+    }
+  });
+
+  rareTypesExpanded = false;
+  if (rareWrap) {
+    rareWrap.classList.toggle('hidden', rareCount === 0);
+  }
+  updateRareToggleLabel();
 }
 
 function getSelectedHelpTypes() {
-  return Array.from(document.querySelectorAll('#helpCheckboxes input[type="checkbox"]:checked'))
+  return getAllHelpCheckboxes()
+    .filter(cb => cb.checked)
     .map(cb => cb.value);
 }
 
 function applyPreset(preset) {
-  const boxes = Array.from(document.querySelectorAll('#helpCheckboxes input[type="checkbox"]'));
+  const boxes = getAllHelpCheckboxes();
   boxes.forEach(cb => {
     const v = cb.value;
     if (preset === 'all') cb.checked = true;
     else if (preset === 'none') cb.checked = false;
-    else if (preset === 'sponsorship') cb.checked = v.includes('كفالة شهرية') || v.includes('مساعدة زواج');
-    else if (preset === 'marriage') cb.checked = v.includes('مساعدة زواج');
+    else if (preset === 'sponsorship') {
+      cb.checked = !isRareHelpType(v) && (v.includes('كفالة شهرية') || v.includes('مساعدة زواج'));
+    } else if (preset === 'marriage') {
+      cb.checked = !isRareHelpType(v) && v.includes('مساعدة زواج');
+    }
   });
+  updateRareToggleLabel();
   renderMode(currentMode);
+}
+
+function sanitizeFilenamePart(str) {
+  return String(str || '')
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildExportFilename() {
+  const areaSel = document.getElementById('areaFilter');
+  const donorSel = document.getElementById('donorFilter');
+  const areaVal = areaSel ? areaSel.value : 'ALL';
+  const donorVal = donorSel ? donorSel.value : 'ALL';
+  const modeLabel = currentMode === 'cases' ? 'كشف الحالات' : 'كشف التوقيعات';
+
+  const parts = [];
+  if (areaVal && areaVal !== 'ALL') parts.push(sanitizeFilenamePart(areaVal));
+  if (donorVal && donorVal !== 'ALL') parts.push(sanitizeFilenamePart(donorVal));
+
+  if (parts.length > 0) {
+    return parts.join(' - ') + ' - ' + modeLabel;
+  }
+  return 'توزيعات الخير - ' + modeLabel;
+}
+
+function printReport() {
+  document.title = buildExportFilename();
+  window.print();
 }
 
 function isCompletedRow(row) {
