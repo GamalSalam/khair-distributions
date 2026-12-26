@@ -87,11 +87,13 @@ function loadData() {
     handleLoadedData(data);
   };
 
-  script.onerror = () => {
-    clearTimeout(timer);
-    cleanup();
-    summaryBar.innerText = 'تعذر تحميل البيانات عبر JSONP. تأكد من تفعيل doGet(e) لدعم callback ونشر نسخة جديدة.';
-  };
+script.onerror = () => {
+  clearTimeout(timer);
+  cleanup();
+  console.error('JSONP failed for:', reqUrl.toString());
+  summaryBar.innerText =
+    'تعذر تحميل JSONP. افتح الرابط بـ ?format=json&token=12345&callback=testCb في المتصفح للتحقق من الاستجابة.';
+};
 
   const reqUrl = new URL(API_URL);
   reqUrl.searchParams.set('format', 'json');
