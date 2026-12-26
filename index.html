@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>توزيعات الخير - تقارير PDF</title>
+  <meta name="theme-color" content="#0f766e">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="container">
+  <div class="no-print">
+    <h1>توزيعات الخير — استخراج كشوف PDF والتوقيعات</h1>
+    <div class="subtitle">اصنع خيرا &lt;&gt; تجد الخير أينما كان</div>
+
+    <!-- إعداد رابط API ورمز الوصول (يُحفظ محلياً في المتصفح فقط) -->
+    <div class="api-config">
+      <div>
+        <label for="apiUrlInput">رابط Apps Script Web App</label>
+        <input type="text" id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
+      </div>
+      <div>
+        <label for="apiTokenInput">رمز الوصول (اختياري)</label>
+        <input type="password" id="apiTokenInput" placeholder="أدخل الـ Token إن وُجد">
+      </div>
+      <div>
+        <button type="button" class="chip-btn primary" style="min-height:42px; padding:0 16px;" onclick="saveAndLoad()">تحميل البيانات</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div>
+        <label for="areaFilter">فلتر المنطقة</label>
+        <select id="areaFilter"><option value="ALL">الكل (جميع المناطق)</option></select>
+      </div>
+      <div>
+        <label for="donorFilter">فلتر المتبرع</label>
+        <select id="donorFilter"><option value="ALL">الكل (جميع المتبرعين)</option></select>
+      </div>
+      <div>
+        <label for="searchInput">بحث سريع</label>
+        <input type="text" id="searchInput" placeholder="اسم / تليفون / بطاقة / ملاحظات...">
+      </div>
+      <div style="display:flex; align-items:flex-end;">
+        <button type="button" class="chip-btn" style="width:100%; min-height:42px;" onclick="resetFilters()">إعادة ضبط الفلاتر</button>
+      </div>
+    </div>
+
+    <div class="help-box">
+      <div class="help-header">
+        <label style="margin:0;">نوع المساعدة (اختيار متعدد من الشيت)</label>
+        <div class="help-quick">
+          <button type="button" class="chip-btn" onclick="applyPreset('sponsorship')">كفالة شهرية + زواج</button>
+          <button type="button" class="chip-btn" onclick="applyPreset('marriage')">مساعدات الزواج</button>
+          <button type="button" class="chip-btn" onclick="applyPreset('all')">تحديد الكل</button>
+          <button type="button" class="chip-btn" onclick="applyPreset('none')">إلغاء التحديد</button>
+        </div>
+      </div>
+
+      <div class="checkbox-grid" id="helpCheckboxes"></div>
+
+      <div class="extra-options">
+        <label style="display:flex; align-items:center; gap:6px; margin:0; font-weight:600; cursor:pointer;">
+          <input type="checkbox" id="hideCompleted" checked>
+          استبعاد الحالات المنتهية / التي تمت
+        </label>
+        <label style="display:flex; align-items:center; gap:6px; margin:0; font-weight:600; cursor:pointer;">
+          <input type="checkbox" id="showExtraCols">
+          إظهار الأعمدة الإضافية في الجدول (الدخل الشهري / جديدة-قديمة / عدد الأفراد)
+        </label>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="action-btn btn-cases" onclick="renderMode('cases')">كشف الحالات (كل الأعمدة)</button>
+      <button class="action-btn btn-sig" onclick="renderMode('signatures')">كشف التوقيعات (عدة شهور)</button>
+      <button class="action-btn btn-print" onclick="window.print()">حفظ / طباعة PDF</button>
+    </div>
+  </div>
+
+  <div class="print-header" id="printHeader">
+    <h2 id="printTitle" style="margin:0; font-size:16px;">توزيعات الخير</h2>
+    <div id="printMeta" style="font-size:11px; margin-top:4px;"></div>
+  </div>
+
+  <div class="summary" id="summaryBar">جاري التهيئة...</div>
+  <div class="table-wrap" id="outputArea"></div>
+</div>
+
+<!-- نافذة تفاصيل الحالة الكاملة -->
+<div class="modal-backdrop" id="detailModal" onclick="closeModalOnBackdrop(event)">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="modalTitle">تفاصيل الحالة</h3>
+      <button type="button" class="close-btn" onclick="closeModal()">إغلاق</button>
+    </div>
+    <div class="detail-grid" id="modalBody"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
